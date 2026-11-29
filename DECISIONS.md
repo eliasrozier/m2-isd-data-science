@@ -71,48 +71,104 @@ exam asks you to defend them, including the alternatives you rejected.
 - **Would change our mind if:** The language model degraded recognition on out-of-domain speech, the accuracy gain disappeared on a larger test set, or a different decoding strategy achieved comparable accuracy with substantially lower computational cost. Whisper's implicit language knowledge is relevant as an alternative architecture, but the present experiment does not isolate an explicit-versus-implicit language-model effect across otherwise identical acoustic models.
 
 
+## D3 — Deployment under a 200 ms median finish-delay budget (milestone: d3)
 
-## Decision — Day 3: Deployment under a 200 ms median finish-delay budget
+### Morning — Streaming ASR benchmark and deployment decision
 
-We evaluated seven streaming configurations on the same 20 LibriSpeech utterances, comparing streaming WER and median finish delay.
+- **Question:** Which ASR system should we deploy on a CPU laptop for a push-to-talk assistant under a 200 ms median finish-delay budget?
 
-The reference FastConformer 114M INT8 achieved the lowest streaming WER (2.1%) and the lowest median finish delay (150 ms), with no observed processing backlog.
+- **Alternatives:** We evaluated seven streaming configurations:
+  - Whisper Tiny English with LocalAgreement-2 at steps of 0.5, 1, and 2 seconds.
+  - wav2vec2-base-960h with LocalAgreement-2 at steps of 0.5, 1, and 2 seconds.
+  - FastConformer 114M INT8 with native streaming.
 
-It dominates all six offline re-decoding configurations on these two objectives and is the only candidate satisfying our 200 ms median finish-delay budget.
+- **Protocol:** All seven configurations were evaluated on the same 20 LibriSpeech test-clean utterances using CPU inference. We measured streaming Word Error Rate (WER), word commitment lag, median finish delay, Real-Time Factor (RTF), and the fraction of utterances where processing fell behind the incoming audio stream.
 
-We therefore select FastConformer 114M INT8 as our deployment candidate.
+- **Evidence:** `results/results.jsonl` (`task=asr_streaming`) and `results/pareto.yaml`.
 
-This decision is limited to the evaluated utterances and hardware. Further validation should include more recordings, noisy conditions, memory consumption and latency variability.
+  | Model | Step | Streaming WER | Finish p50 | Lag p50 | RTF |
+  |---|---:|---:|---:|---:|---:|
+  | Whisper Tiny + LocalAgreement-2 | 0.5 s | 5.22% | 2.271 s | 2.523 s | 1.507 |
+  | Whisper Tiny + LocalAgreement-2 | 1.0 s | 5.22% | 1.512 s | 2.538 s | 0.861 |
+  | Whisper Tiny + LocalAgreement-2 | 2.0 s | 4.70% | 1.105 s | 3.707 s | 0.516 |
+  | wav2vec2 + LocalAgreement-2 | 0.5 s | 3.39% | 0.768 s | 1.178 s | 0.718 |
+  | wav2vec2 + LocalAgreement-2 | 1.0 s | 3.39% | 0.563 s | 1.960 s | 0.458 |
+  | wav2vec2 + LocalAgreement-2 | 2.0 s | 3.39% | 0.472 s | 3.213 s | 0.273 |
+  | **FastConformer 114M INT8** | **Native** | **2.09%** | **0.150 s** | **0.674 s** | **0.283** |
 
-## Day 3 Afternoon — Live ASR Demonstration and Validation
+  FastConformer also achieved a 90th-percentile commitment lag (`lag_p90`) of 0.861 seconds and a processing backlog fraction (`behind_frac`) of 0%.
 
-### Objective
+  **Understanding the latency metrics:**
 
-We integrated our Day 2 CTC decoder with a 3-gram language model into the provided ASR demonstration framework. We also implemented LocalAgreement-2 to simulate streaming recognition using offline models.
+  - `finish_p50`: Median time between speech release and the final transcription. This is the metric used for our deployment budget.
+  - `lag_p50`: Median delay between a word's reference end time and its commitment by the recogniser.
+  - `lag_p90`: 90th-percentile word commitment delay, reflecting the slower portion of word commitments.
+  - `RTF`: Processing time divided by audio duration. Values below 1 indicate that average processing is faster than real time.
+  - `behind_frac`: Fraction of evaluated utterances where processing fell behind the incoming audio stream.
 
-The objective was to compare recognition accuracy, computational cost, and responsiveness, and to verify whether the deployment decision made during the morning benchmark remained justified.
+  A smaller re-decoding step does not necessarily improve responsiveness. Frequent re-decoding increases computational overhead and can create processing backlogs, while larger steps reduce computational cost but may delay word commitment.
 
-### Experimental protocol
+- **Decision:** We select **FastConformer 114M INT8 with native streaming** as our deployment candidate.
 
-We conducted two experiments:
+  It achieved the lowest streaming WER (2.09%) and the lowest median finish delay (150 ms) among all seven configurations.
 
-1. **Initial experiment (24 November):** We tested Whisper Tiny, wav2vec2 Greedy, our CTC + 3-gram system, and FastConformer in a noisy environment. The offline systems were evaluated using replay, while FastConformer was tested live.
-2. **Controlled recording experiment (29 November):** We recorded the following sentence once and reused the same recording across the available backends:
+  It dominates the six LocalAgreement configurations on these two objectives and is the only system satisfying our 200 ms median finish-delay budget.
 
-   *"Artificial intelligence is changing the way we interact with computers. Speech recognition allows machines to understand spoken language in real time."*
+  Native streaming provides a more suitable accuracy–responsiveness compromise than repeatedly decoding growing audio buffers with offline models on our CPU laptop.
 
-The recording lasted 14.568 seconds.
+- **Would change our mind if:** Another model consistently achieved lower WER while satisfying the same 200 ms median finish-delay budget on our target hardware. We would also reconsider our decision if evaluations on noisy speech, accented speakers, or longer recordings revealed a substantial performance degradation.
 
-The second experiment included offline models, LocalAgreement wrappers, and native streaming transducers. We compared WER, Real-Time Factor (RTF), time to first partial transcription, and final latency.
+---
 
-### Results
+### Afternoon — Live ASR demonstration and validation
 
-The most relevant results from the second experiment were:
+#### Objective
+
+We integrated our Day 2 CTC decoder with a 3-gram language model into the provided ASR demonstration framework.
+
+We also implemented LocalAgreement-2 wrappers to simulate streaming recognition using offline models.
+
+The objective was to compare recognition accuracy, computational cost, and responsiveness, and to determine whether the afternoon experiments supported our deployment decision from the morning.
+
+#### Experimental protocol
+
+We conducted two experiments.
+
+**1. Initial experiment (24 November)**
+
+We evaluated Whisper Tiny, wav2vec2 Greedy, our CTC + 3-gram decoder, and FastConformer in a noisy environment.
+
+Offline models were evaluated using replay, while FastConformer was tested live.
+
+These measurements were exploratory because execution conditions were not fully controlled.
+
+**2. Controlled recording experiment (29 November)**
+
+We recorded the following sentence once and reused the same recording across the evaluated backends:
+
+*"Artificial intelligence is changing the way we interact with computers. Speech recognition allows machines to understand spoken language in real time."*
+
+The recording lasted **14.568 seconds**.
+
+We compared offline models, LocalAgreement wrappers, and native streaming transducers using:
+
+- Word Error Rate (WER).
+- Real-Time Factor (RTF).
+- Time to first partial transcription.
+- Final latency after speech release.
+
+Reusing the same recording reduced differences caused by pronunciation, speaking speed, and acoustic conditions between trials.
+
+However, execution modes were not identical: FastConformer was measured live, while other systems were evaluated using replay.
+
+#### Results
+
+The controlled experiment produced the following results:
 
 | Backend | WER | RTF | Final latency |
 |---|---:|---:|---:|
 | Whisper Base + partials | 4.76% | 3.788 | 41.61 s |
-| FastConformer 114M INT8 (live) | 14.29% | 0.302 | 0.235 s |
+| **FastConformer 114M INT8 (live)** | **14.29%** | **0.302** | **0.235 s** |
 | Whisper Tiny + LocalAgreement | 28.57% | 2.265 | 19.42 s |
 | wav2vec2 Greedy | 33.33% | 0.269 | 3.92 s |
 | wav2vec2 + LocalAgreement | 33.33% | 1.948 | 14.30 s |
@@ -120,81 +176,103 @@ The most relevant results from the second experiment were:
 | Our CTC + 3-gram | 57.14% | 0.378 | 5.49 s |
 | Our CTC + 3-gram + LocalAgreement | 57.14% | 1.954 | 14.40 s |
 
-The initial noisy experiment had produced a WER of 0% for Whisper Tiny, 38% for both CTC configurations, and 25% for FastConformer. These results were not directly comparable because the execution conditions differed.
+In the initial noisy experiment, Whisper Tiny achieved 0% WER, both CTC configurations obtained approximately 38%, and FastConformer obtained 25%.
 
-### Analysis
+These initial measurements should not be used for direct model ranking because the experimental conditions differed.
 
-**Accuracy versus latency**
+#### Analysis
 
-Whisper Base achieved the lowest WER (4.76%) on the controlled recording. However, its RTF of approximately 3.79 and final latency of 41.61 seconds make this configuration unsuitable for an interactive voice assistant on our CPU laptop.
+**1. Recognition accuracy versus responsiveness**
 
-FastConformer achieved a WER of 14.29%, with a final latency of 235 ms and a first partial transcription after approximately 1.63 seconds. Although less accurate than Whisper Base on this recording, it provided substantially better responsiveness.
+Whisper Base achieved the lowest WER (4.76%) on the controlled recording.
 
-Its final latency slightly exceeded our 200 ms budget on this particular trial. This does not invalidate the morning benchmark result of 150 ms median finish delay, but it shows that individual utterances can exceed a median-based budget.
+However, its RTF of 3.788 and final latency of 41.61 seconds make this configuration unsuitable for an interactive push-to-talk assistant on our CPU laptop.
 
-**Effect of LocalAgreement**
+FastConformer achieved a higher WER (14.29%) but produced its final transcription in approximately 235 ms after speech release.
 
-LocalAgreement enables offline models to provide partial transcriptions by repeatedly decoding the growing audio buffer.
+Its first partial transcription appeared after approximately **1.63 seconds**.
+
+This illustrates an important distinction: the model with the lowest WER is not necessarily the most appropriate system for real-time interaction.
+
+**2. Morning benchmark versus afternoon measurements**
+
+During the morning benchmark, FastConformer achieved a median finish delay of 150 ms over 20 LibriSpeech utterances.
+
+During the afternoon experiment, its finish delay was approximately 235 ms for one controlled recording.
+
+This individual measurement exceeded our 200 ms budget.
+
+However, our budget applies to the **median finish delay across multiple utterances**, not to a strict maximum latency for every recording.
+
+Therefore, the afternoon measurement does not contradict the morning benchmark result.
+
+It does highlight the importance of measuring latency distributions and testing multiple speakers, utterances, and acoustic conditions.
+
+**3. Computational cost of LocalAgreement**
+
+LocalAgreement provides partial transcriptions by repeatedly decoding a growing audio buffer.
 
 However, this introduces substantial computational overhead.
 
-For wav2vec2, RTF increased from 0.269 to 1.948 when using LocalAgreement, without improving WER on this recording.
+For wav2vec2:
 
-For our CTC + 3-gram system, RTF increased from 0.378 to 1.954, while WER remained at 57.14%.
+- Offline RTF: 0.269.
+- LocalAgreement RTF: 1.948.
+- WER remained 33.33%.
 
-These results illustrate that simulated streaming can significantly increase computational cost, particularly when the complete buffer is reprocessed at every update.
+For our CTC + 3-gram system:
 
-**Effect of the language model**
+- Offline RTF: 0.378.
+- LocalAgreement RTF: 1.954.
+- WER remained 57.14%.
 
-Our CTC + 3-gram configuration achieved a WER of 57.14%, compared with 33.33% for the provided wav2vec2 Greedy backend.
+These results show that simulated streaming can significantly increase computational cost without necessarily improving final recognition accuracy.
 
-However, these systems use different acoustic checkpoints. Therefore, this comparison does not isolate the effect of the 3-gram language model.
+In particular, repeatedly processing the entire audio buffer can make a system slower than real time.
 
-The controlled CTC experiments from Day 2 are more appropriate for evaluating the contribution of explicit language information.
+**4. Contribution of the language model**
 
-### Deployment decision
+Our CTC + 3-gram configuration obtained a WER of 57.14%, compared with 33.33% for the provided wav2vec2 Greedy backend.
+
+However, these two systems use different acoustic checkpoints.
+
+Therefore, this comparison does not isolate the contribution of the language model.
+
+The controlled Day 2 CTC experiments provide stronger evidence of the benefit of explicit language information.
+
+In those experiments, adding a 3-gram language model reduced test WER from 5.92% with greedy decoding to 3.93% with beam + 3-gram decoding.
+
+#### Validation of the deployment decision
 
 We maintain our decision to deploy **FastConformer 114M INT8** for the push-to-talk assistant.
 
-The main evidence remains the Day 3 morning benchmark on 20 LibriSpeech utterances, where FastConformer achieved:
+The afternoon demonstration supports the morning benchmark by confirming the responsiveness advantage of native streaming over the evaluated offline re-decoding configurations.
 
-- Streaming WER: 2.1%.
-- Median finish delay: 150 ms.
-- RTF: 0.283.
-- No observed processing backlog.
+Although Whisper Base achieved better recognition accuracy on the controlled recording, its computational cost and final latency were incompatible with our deployment objective.
 
-The afternoon demonstration supports this decision by showing that native streaming provides a better responsiveness–accuracy compromise than the evaluated offline re-decoding configurations.
+FastConformer provided the best practical compromise among the evaluated candidates, considering recognition quality and responsiveness.
 
-### Additional evidence: streaming latency and prediction validation
+The measurements also confirm that choosing a streaming system requires considering both the time to first partial transcription and the delay after speech release.
 
-The deployment budget is defined using `f`
+These two quantities describe different aspects of the user experience.
 
+#### Limitations and future validation
 
+The afternoon controlled experiment used only one recording and cannot establish general performance rankings.
 
-`inish_p50`, the median waiting time between speech release and the final transcription. It must not be confused with `lag_p50`, which measures the delay between a word's reference end time and its commitment.
+Although the same audio was reused across the evaluated systems, differences between live and replay execution may influence timing measurements.
 
-On 20 LibriSpeech utterances, FastConformer achieved:
+The reference transcription was also relatively short, so a small number of recognition errors could substantially change the reported WER.
 
-- Streaming WER: 2.09%.
-- Median finish delay (`finish_p50`): 0.150 s.
-- Median word commitment lag (`lag_p50`): 0.674 s.
-- 90th-percentile commitment lag (`lag_p90`): 0.861 s.
-- RTF: 0.283.
-- Fraction of utterances falling behind the input stream: 0%.
+Further validation should include:
 
-These results support the selection of FastConformer under our 0.2 s median finish-delay budget. The budget is satisfied on the benchmark median, not necessarily on every individual recording.
+- More recordings and multiple speakers.
+- Different accents and acoustic environments.
+- Longer utterances and continuous speech.
+- Repeated latency measurements.
+- Memory consumption and CPU utilisation.
+- Additional evaluation of out-of-domain language.
 
-In the controlled afternoon recording, FastConformer produced its first partial transcription after approximately 1.63 s and its final result approximately 0.235 s after release. This individual result exceeded the 0.2 s budget, illustrating latency variability and the importance of evaluating distributions rather than isolated examples.
+We would reconsider our deployment choice if another system consistently achieved lower WER while meeting the same median finish-delay budget on our target hardware.
 
-The predicted first-partial latency should be documented separately from the measured value. The afternoon experiment supports the morning deployment choice, but the comparison between live and replay backends remains subject to differences in execution conditions.
-
-
-### Limitations and future validation
-
-The afternoon experiment used a single recording and cannot establish general performance rankings.
-
-Although the same recorded audio was reused, the FastConformer result came from a live session while the other results came from replay. Differences in execution mode may affect timing measurements.
-
-Further validation should include more recordings, several speakers, different acoustic conditions, and repeated latency measurements.
-
-We would reconsider our deployment choice if another system consistently achieved a lower WER while meeting the same 200 ms median finish-delay budget on the target CPU hardware.
+Overall, the Day 3 experiments support our main conclusion: **for an interactive speech-recognition application, recognition accuracy must be evaluated together with latency, computational cost, and streaming behaviour.**
