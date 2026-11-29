@@ -123,9 +123,16 @@ def sweep(logprobs_list, refs, labels, blank, arpa, alphas, betas, beams, unigra
                 for beam in beams:
                     t0 = time.perf_counter()
                     hyp = [dec.decode(lp, beam_width=beam) for lp in logprobs_list]
-                    rows.append(dict(decoder="beam + n-gram", alpha=a, beta=b, beam=beam,
-                        wer=jiwer.wer(refs, [h or "<e>" for h in hyp],
-                        ms_per_utt=(time.perf_counter() - t0) / len(refs) * 1000))
+
+                    rows.append(
+                        dict(
+                            decoder="beam + n-gram",
+                            alpha=a,
+                            beta=b,
+                            beam=beam,
+                            wer=jiwer.wer(refs, [h or "<e>" for h in hyp]),
+                            ms_per_utt=(time.perf_counter() - t0) / len(refs) * 1000
+                        )
                     )
     return rows
 
