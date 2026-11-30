@@ -276,14 +276,15 @@ The latest shared local measurement log contained **379 JSONL records**: 48 `gmm
 
 Version control uses the `dev` branch for development, with `main` protected by the team's workflow. The team reports that annotated tags **`d1`, `d2`, `d3` are present**, and that tests and figures have been checked. The **`final`** tag should be created only after this report, `slides.pdf`, README contribution information, and all required results are committed and verified. Historical D1/D2 tags may precede subsequent code fixes and results; their exact contents should be inspected if the instructor checks each tag independently.
 
-## Contributions
+### Contributions
 
-The project was completed collaboratively. **Replace the placeholders below with one truthful line per team member before submitting; individual assignments were not provided in the reviewed evidence.**
+- **Johan Martin-Borret + Amine Ouatmani —  Day 1 :** Implementation of the classical speech recognition pipeline (GMM-HMM, Viterbi decoding, n-gram language models and beam pruning). Evaluation of acoustic robustness and the impact of language models on recognition accuracy.
 
-- **Javier Peña:** [Specify his actual implementation, benchmarking, analysis, documentation and integration contributions.]
-- **[Member 2 — full name]:** [Specific implementations and experiments.]
-- **[Member 3 — full name, if applicable]:** [Specific implementations and experiments.]
+- **Amine Ouatmani + Johan Martin-Borret — Day 2 :** Benchmarking of pretrained ASR models on CPU, comparing WER, latency and computational cost. Implementation and evaluation of CTC decoding with beam search and a 3-gram language model.
 
+- **Elias Rozier + Javier Peña — Day 3 (Morning) :** Implementation of LocalAgreement and streaming simulation, including timing and latency measurements. Benchmarking of native streaming and re-decoding approaches, followed by the final deployment decision using Pareto analysis.
+
+- **Javier Peña + Elias Rozier — Day 3 (Afternoon) & Final Evaluation :** Integration of ASR backends into the interactive demonstration, implementation and testing of streaming sessions, and comparison of live and replay performance. Analysis of experimental limitations and preparation of the live demonstration for the final presentation.
 Collaborative work included defining comparable evaluation protocols, interpreting acoustic and language-model trade-offs, evaluating streaming behaviour and discussing the deployment decision. All members should be able to explain the implementation and results during the 15-minute defence and subsequent questions.
 
 **Conclusion.** The project shows that explicit language information can substantially improve speech decoding but also affects search complexity, latency and robustness to domain mismatch. A useful model cannot be selected solely by accuracy. On the team's benchmark and the stated **200 ms median finish-delay budget**, the native **FastConformer 114M INT8** was the supported deployment choice. The main scientific limitations concern restricted evaluation domains, small streaming samples, batching anomalies, and distinctions between offline, simulated-streaming and live measurement protocols.
