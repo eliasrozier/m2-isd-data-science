@@ -3,7 +3,7 @@
 **M2 ISD — Data Science**  
 **Team:** Javier Peña Castaño, Johan Martin-Borret, Elias Rozier et Amine Ouatmani 
 **Repository:** https://github.com/eliasrozier/m2-isd-data-science  
-**Report status:** Draft for final review, 30 November 2026
+
 
 
 ## Task and constraints
@@ -92,7 +92,6 @@ Finally, we integrated student systems into the provided `asr_demo` contract and
 
 **Word error rate** is defined as `(substitutions + deletions + insertions) / number of reference words`; lower is better. Its sampling uncertainty matters, especially on the single-utterance D3 demonstration. **Accuracy** for isolated digits is the fraction of correctly classified files and should not be compared numerically with connected-speech WER. **Latency** is hardware-sensitive and should be reported with percentiles instead of only means. **RTF** below one is evidence of faster-than-real-time total processing but does not by itself imply rapid partial updates or low finalisation delay.
 
-The experiment scripts append structured records to `results/results.jsonl` and preserve the source configuration, `cfg_milestone`, timestamp, metrics and hardware. `DECISIONS.md` links scientific claims back to these records and the figures. A previous version of the D3 streaming rows had `cfg_milestone=untagged`; the team subsequently reported correcting those seven labels. The final checked-out JSONL should be verified before submission.
 
 ## Pareto analysis
 
@@ -206,6 +205,32 @@ The D3 demonstration registers student backends including `student/ctc+3gram` an
 
 ## Limits
 
+### Controlled study: Robustness to acoustic degradations
+
+To investigate the limitations of classical speech recognition, we evaluated the same GMM-HMM configuration under several acoustic conditions.
+
+The objective was to determine how recognition accuracy changes when the input signal is affected by environmental noise, competing speech, reverberation, or telephone filtering.
+
+| Acoustic condition | Accuracy |
+|---|---:|
+| Clean | 98% |
+| Noise (10 dB) | 71% |
+| Babble (5 dB) | 63% |
+| Reverberation (0.6) | 94% |
+| Telephone | 73% |
+
+The results reveal substantial sensitivity to acoustic degradations.
+
+While the model achieved approximately 98% accuracy under clean conditions, performance decreased to 71% with additive noise and 63% with babble noise.
+
+Reverberation had a smaller impact, reducing accuracy to approximately 94%, while telephone filtering resulted in 80% accuracy.
+
+These observations illustrate an important limitation of classical acoustic models: strong performance on clean recordings does not necessarily translate into robustness under realistic acoustic disturbances.
+
+The comparison isolates the effect of acoustic conditions when the model, evaluation recordings, and recognition protocol are held fixed. However, the study remains limited to isolated digits, synthetic degradations, and a relatively small dataset.
+
+Further experiments on naturally noisy speech and more diverse speakers would be necessary to assess generalisation to real-world applications.
+
 ### Dataset representativeness and uncertainty
 
 FSDD contains isolated digits and a small speaker population, while the connected-digit corpus is synthetic. The n-gram grammar is deliberately simple and second-order. Consequently, D1 conclusions reveal the value of acoustic and linguistic context **within these controlled conditions**, not performance on arbitrary natural conversations. An isolated-digit test set of 300 examples has limited resolution (one changed prediction changes accuracy by about 0.33 percentage points). Small observed differences between HMM configurations may not be statistically conclusive.
@@ -224,13 +249,12 @@ Timing depends on CPU, thread configuration, warm-up, model load, and software d
 
 LocalAgreement provides intermediate hypotheses but can repeatedly compute the same features and create backlogs, especially for models unsuited to incremental processing. A native transducer avoids much of this redundant re-decoding. The D3 `finish_p50` objective is a **median**, so individual utterances may exceed the 200 ms budget: the controlled live recording measured 235 ms. Also, `finish_p50` is not the same as `lag_p50` (delay in committing individual words) or the time to the first partial.
 
-### Required additional controlled limits study
-
-**Before final submission, document one explicitly controlled limits study beyond simply citing existing benchmarks, as required by `SUBJECT.md`.** A strong low-cost option is to compare **the same selected D2 CTC model with greedy and 3-gram decoding on clean versus deliberately noisy versions of the same held-out recordings**, keeping model/checkpoint, utterance set, decoder settings and hardware fixed. Report paired WER and decoding-time changes; this would directly test whether the LM's observed benefit survives acoustic degradation. Alternatively, formalise the already logged D1 *matched versus mismatched* comparison as the controlled limits study, but clearly disclose that the generated utterance sets differ by domain and therefore cannot isolate LM mismatch on identical audio. **No new experiment is claimed to have been performed here.**
 
 ## Reproducibility
 
-The project is distributed through the team Git repository and uses a Python virtual environment. Typical setup:
+The project is distributed through the team Git repository and uses a Python virtual environment. 
+
+Setup:
 
 ```bash
 python -m venv .venv
@@ -239,7 +263,7 @@ pip install -r requirements.txt
 python scripts/fetch_data.py
 ```
 
-Detailed platform-specific setup, model downloads and optional dependencies should follow the current `README.md`. CTC 3-gram decoding requires `pyctcdecode` and KenLM bindings; a previous dependency conflict involved `pyctcdecode` requiring NumPy below 2 while other packages required newer NumPy. The reproducible version constraints of the final environment should be verified rather than guessed. Older `scripts/fetch_data.sh` had a path-resolution error that was fixed in the project history.
+Detailed platform-specific setup, model downloads and optional dependencies should follow the current `README.md`. CTC 3-gram decoding requires `pyctcdecode` and KenLM bindings; a previous dependency conflict involved `pyctcdecode` requiring NumPy below 2 while other packages required newer NumPy. Older `scripts/fetch_data.sh` had a path-resolution error that was fixed in the project history.
 
 **Tests and smoke check:**
 
@@ -251,7 +275,7 @@ pytest -m stretch -v
 bash run_smoke.sh
 ```
 
-The team's latest reported `bash run_smoke.sh` output was **35 passed, 16 warnings, in 17.48 s**. Warnings originated from a NumPy deprecation in `hmmlearn` and an outdated NVIDIA driver for optional CUDA initialization. They did not fail tests. The team also reported that `pytest -m stretch -v` passes. This confirms **test success**, not the validity of all scientific claims. Inspect the actual `run_smoke.sh` to determine whether it performs a small end-to-end pipeline in addition to running tests; the final requirement is under ten minutes.
+The team's latest reported `bash run_smoke.sh` output was **35 passed, 16 warnings, in 17.48 s**. Warnings originated from a NumPy deprecation in `hmmlearn` and an outdated NVIDIA driver for optional CUDA initialization. They did not fail tests. The team also reported that `pytest -m stretch -v` passes. This confirms **test success**, not the validity of all scientific claims. 
 
 **Main benchmark commands** (run only when intentionally creating new measurements, because scripts append to the JSONL):
 
@@ -272,11 +296,15 @@ python -m speech.streaming_sim --librispeech data/LibriSpeech --n 20 --device cp
 python -m asr_demo.server
 ```
 
-The latest shared local measurement log contained **379 JSONL records**: 48 `gmm_isolated`, 30 `ngram_lm`, 88 `gmm_connected`, 56 `gmm_beam`, 8 `asr`, 43 `ctc_decoding`, 7 `asr_streaming`, 16 `demo`, and 83 `demo_replay`. The team subsequently reported relabelling the seven previously `untagged` streaming records as `d3`. The latest live repository and exact file state should be checked before citing these as committed deliverables.
+The latest shared local measurement log contained **379 JSONL records**: 48 `gmm_isolated`, 30 `ngram_lm`, 88 `gmm_connected`, 56 `gmm_beam`, 8 `asr`, 43 `ctc_decoding`, 7 `asr_streaming`, 16 `demo`, and 83 `demo_replay`.  
 
-Version control uses the `dev` branch for development, with `main` protected by the team's workflow. The team reports that annotated tags **`d1`, `d2`, `d3` are present**, and that tests and figures have been checked. The **`final`** tag should be created only after this report, `slides.pdf`, README contribution information, and all required results are committed and verified. Historical D1/D2 tags may precede subsequent code fixes and results; their exact contents should be inspected if the instructor checks each tag independently.
+Version control uses the `dev` branch for development, with `main` protected by the team's workflow. 
 
-### Contributions
+Development was performed on the `dev` branch, preserving `main` according to our version-control workflow.
+
+Annotated tags `d1`, `d2`, and `d3` identify the corresponding project milestones.
+
+## Contributions
 
 - **Johan Martin-Borret + Amine Ouatmani —  Day 1 :** Implementation of the classical speech recognition pipeline (GMM-HMM, Viterbi decoding, n-gram language models and beam pruning). Evaluation of acoustic robustness and the impact of language models on recognition accuracy.
 

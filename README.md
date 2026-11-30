@@ -153,7 +153,7 @@ pip install -r requirements.txt
 python scripts/fetch_data.py
 ```
 
-Detailed platform-specific setup, model downloads and optional dependencies should follow the current `README.md`. CTC 3-gram decoding requires `pyctcdecode` and KenLM bindings; a previous dependency conflict involved `pyctcdecode` requiring NumPy below 2 while other packages required newer NumPy. The reproducible version constraints of the final environment should be verified rather than guessed. Older `scripts/fetch_data.sh` had a path-resolution error that was fixed in the project history.
+Detailed platform-specific setup, model downloads and optional dependencies should follow the current `README.md`. CTC 3-gram decoding requires `pyctcdecode` and KenLM bindings; a previous dependency conflict involved `pyctcdecode` requiring NumPy below 2 while other packages required newer NumPy. Older `scripts/fetch_data.sh` had a path-resolution error that was fixed in the project history.
 
 **Tests and smoke check:**
 
@@ -165,7 +165,7 @@ pytest -m stretch -v
 bash run_smoke.sh
 ```
 
-The team's latest reported `bash run_smoke.sh` output was **35 passed, 16 warnings, in 17.48 s**. Warnings originated from a NumPy deprecation in `hmmlearn` and an outdated NVIDIA driver for optional CUDA initialization. They did not fail tests. The team also reported that `pytest -m stretch -v` passes. This confirms **test success**, not the validity of all scientific claims. Inspect the actual `run_smoke.sh` to determine whether it performs a small end-to-end pipeline in addition to running tests; the final requirement is under ten minutes.
+The team's latest reported `bash run_smoke.sh` output was **35 passed, 16 warnings, in 17.48 s**. Warnings originated from a NumPy deprecation in `hmmlearn` and an outdated NVIDIA driver for optional CUDA initialization. They did not fail tests. The team also reported that `pytest -m stretch -v` passes. This confirms **test success**, not the validity of all scientific claims.
 
 **Main benchmark commands** (run only when intentionally creating new measurements, because scripts append to the JSONL):
 
@@ -186,6 +186,12 @@ python -m speech.streaming_sim --librispeech data/LibriSpeech --n 20 --device cp
 python -m asr_demo.server
 ```
 
-The latest shared local measurement log contained **379 JSONL records**: 48 `gmm_isolated`, 30 `ngram_lm`, 88 `gmm_connected`, 56 `gmm_beam`, 8 `asr`, 43 `ctc_decoding`, 7 `asr_streaming`, 16 `demo`, and 83 `demo_replay`. The team subsequently reported relabelling the seven previously `untagged` streaming records as `d3`. The latest live repository and exact file state should be checked before citing these as committed deliverables.
+The latest shared local measurement log contained **379 JSONL records**: 48 `gmm_isolated`, 30 `ngram_lm`, 88 `gmm_connected`, 56 `gmm_beam`, 8 `asr`, 43 `ctc_decoding`, 7 `asr_streaming`, 16 `demo`, and 83 `demo_replay`.  
 
-Version control uses the `dev` branch for development, with `main` protected by the team's workflow. The team reports that annotated tags **`d1`, `d2`, `d3` are present**, and that tests and figures have been checked. The **`final`** tag should be created only after this report, `slides.pdf`, README contribution information, and all required results are committed and verified. Historical D1/D2 tags may precede subsequent code fixes and results; their exact contents should be inspected if the instructor checks each tag independently.
+Version control uses the `dev` branch for development, with `main` protected by the team's workflow. The team reports that annotated tags **`d1`, `d2`, `d3` are present**, and that tests and figures have been checked. 
+
+### Live demo: 
+
+```bash
+python -m asr_demo.server
+```
