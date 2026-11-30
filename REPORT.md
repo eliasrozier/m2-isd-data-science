@@ -223,7 +223,7 @@ The results reveal substantial sensitivity to acoustic degradations.
 
 While the model achieved approximately 98% accuracy under clean conditions, performance decreased to 71% with additive noise and 63% with babble noise.
 
-Reverberation had a smaller impact, reducing accuracy to approximately 94%, while telephone filtering resulted in 80% accuracy.
+Reverberation had a smaller impact, reducing accuracy to approximately 94%, while telephone filtering resulted in 73% accuracy.
 
 These observations illustrate an important limitation of classical acoustic models: strong performance on clean recordings does not necessarily translate into robustness under realistic acoustic disturbances.
 
