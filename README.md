@@ -7,8 +7,8 @@ real-time constraints). Each group starts its own Git repository from it.
   https://ecampus.paris-saclay.fr/course/view.php?id=256459).
 - Start here: `SUBJECT.md` (what to do, day by day), `SUBMISSION_SPEC.md` (what to hand in), `DECISIONS.md`
   (your decision log). `ANNOUNCEMENT.md` and `WELCOME_SESSION.md` describe the course.
-- Lectures: `lectures/` — PDFs (notation summarised in the last slides); the lectures not yet converted are HTML
-  decks to open in a browser (arrows move, F fullscreen, N speaker notes).
+- Before you pull a course update: `PULL.md`.
+- Lectures: `lectures/` — PDFs (notation summarised in the last slides).
 - Working with an AI assistant: `AGENTS.md` is written for it (and for you): a map of the repository, the
   commands, and the rules it should follow.
 - Datasets are downloaded by `scripts/fetch_data.py` (same command on macOS, Linux and Windows) and are not in the
@@ -33,7 +33,7 @@ Open a new terminal, then create the environment (`pyproject.toml` and `uv.lock`
 run downloads about 1 GB) and the data:
 ```bash
 uv sync                                    # creates .venv with Python 3.12 and everything below
-uv run python scripts/fetch_data.py        # FSDD digits, LibriSpeech test-clean, 3-gram LM, demo model -> data/, models/
+uv run python scripts/fetch_data.py        # FSDD digits, LibriSpeech test-clean, 3-gram LM, demo models -> data/, models/
 uv run pytest -m d1                        # failing tests = what you must implement on day 1
 ```
 `uv run <command>` runs a command inside `.venv` without activating it. If you prefer to activate it, then drop
@@ -87,11 +87,13 @@ python -m pip install kenlm                # compiler needed, see above (skip it
   day 2. To use it, pick your CUDA index on https://pytorch.org/get-started/locally/ and run
   `uv pip install --reinstall torch --index-url <that index>`, then use `uv run --no-sync ...` so that uv keeps it.
 - **Downloads** can be rerun: finished steps are skipped. `python scripts/fetch_data.py --only fsdd` fetches the
-  10 MB of day 1 alone (also `librispeech`, `lm`, `model`, and the optional 1.3 GB 4-gram `lm4`).
+  10 MB of day 1 alone (also `librispeech`, `lm`, `model` and `model20m` for the demo's two streaming transducers,
+  and the optional 1.3 GB 4-gram `lm4`). Day 3 needs `model`, new on 19 November: rerun the command.
 - **`bash run_smoke.sh`** is a bash script. macOS and Linux: `uv run bash run_smoke.sh` (or activate the
-  environment first). Windows: the same command in Git Bash (installed with Git for Windows) or WSL; or paste its
-  lines into PowerShell one by one. Keep the lines of `run_smoke.sh` plain `python -m ...` commands, with no
-  bash-only syntax, so that they work in every shell.
+  environment first). Windows: the same command in Git Bash (installed with Git for Windows) or WSL; or in
+  PowerShell skip `set -euo pipefail` and paste only the `python -m ...` lines one by one. If you skip day 3's
+  optional stretch (`speech/streaming_live.py`), change its pytest line to `python -m pytest -q tests/public -m "not stretch"`.
+  Keep the lines of `run_smoke.sh` plain `python -m ...` commands, with no bash-only syntax, so that they work in every shell.
 
 ## Day 1
 The commands assume an activated environment; otherwise prefix each with `uv run`.
@@ -110,6 +112,9 @@ macOS, Linux and Windows; allow the microphone in the browser; a firewall prompt
 the demo only listens on this computer).
 The `digits/*` entries follow the day-1 lab: `digits/0-dtw-baseline` works at once; every other entry starts
 working when you implement the function it names (details: `asr_demo/digits.py`).
+Day 3: the reference is a streaming transducer (`reference/fastconformer-114M-int8`); register your own systems in
+`my_backends.py` (examples inside), and compare backends on the same recordings with
+`python -m asr_demo.replay --librispeech data/LibriSpeech --n 8 --backends ...` (no microphone needed).
 On Snowflake: see `snowflake/notebook_bootstrap.py` (first cell of your notebook).
 
 ## Layout
@@ -123,3 +128,70 @@ On Snowflake: see `snowflake/notebook_bootstrap.py` (first cell of your notebook
 | `lectures/` | the course slides |
 | `scripts/` | data download |
 | `results/` | your measurements (`results.jsonl`), figures, `pareto.yaml` |
+
+
+
+### Contributions
+
+- **Johan Martin-Borret + Amine Ouatmani —  Day 1 :** Implementation of the classical speech recognition pipeline (GMM-HMM, Viterbi decoding, n-gram language models and beam pruning). Evaluation of acoustic robustness and the impact of language models on recognition accuracy.
+
+- **Amine Ouatmani + Johan Martin-Borret — Day 2 :** Benchmarking of pretrained ASR models on CPU, comparing WER, latency and computational cost. Implementation and evaluation of CTC decoding with beam search and a 3-gram language model.
+
+- **Elias Rozier + Javier Peña — Day 3 (Morning) :** Implementation of LocalAgreement and streaming simulation, including timing and latency measurements. Benchmarking of native streaming and re-decoding approaches, followed by the final deployment decision using Pareto analysis.
+
+- **Javier Peña + Elias Rozier — Day 3 (Afternoon) & Final Evaluation :** Integration of ASR backends into the interactive demonstration, implementation and testing of streaming sessions, and comparison of live and replay performance. Analysis of experimental limitations and preparation of the live demonstration for the final presentation.
+
+
+## Reproducibility
+
+The project is distributed through the team Git repository and uses a Python virtual environment. Typical setup:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python scripts/fetch_data.py
+```
+
+Detailed platform-specific setup, model downloads and optional dependencies should follow the current `README.md`. CTC 3-gram decoding requires `pyctcdecode` and KenLM bindings; a previous dependency conflict involved `pyctcdecode` requiring NumPy below 2 while other packages required newer NumPy. Older `scripts/fetch_data.sh` had a path-resolution error that was fixed in the project history.
+
+**Tests and smoke check:**
+
+```bash
+pytest -m d1 -v
+pytest -m d2 -v
+pytest -m d3 -v
+pytest -m stretch -v
+bash run_smoke.sh
+```
+
+The team's latest reported `bash run_smoke.sh` output was **35 passed, 16 warnings, in 17.48 s**. Warnings originated from a NumPy deprecation in `hmmlearn` and an outdated NVIDIA driver for optional CUDA initialization. They did not fail tests. The team also reported that `pytest -m stretch -v` passes. This confirms **test success**, not the validity of all scientific claims.
+
+**Main benchmark commands** (run only when intentionally creating new measurements, because scripts append to the JSONL):
+
+```bash
+export DSP_MILESTONE=d1
+python -m speech.run_classical_baseline --fsdd data/fsdd/recordings --part isolated --states 2 3 5 8 --mixes 1 2
+python -m speech.run_classical_baseline --fsdd data/fsdd/recordings --part lm --lm_sizes 50 500 5000 --max_order 5
+python -m speech.run_classical_baseline --fsdd data/fsdd/recordings --part connected --n_utts 150
+python -m speech.run_classical_baseline --fsdd data/fsdd/recordings --part beam --n_utts 150
+python -m speech.run_classical_baseline --fsdd data/fsdd/recordings --part plot
+
+export DSP_MILESTONE=d2
+python -m speech.asr_benchmark --n 200 --batch 1 16 --device cpu
+python -m speech.ctc_lm --librispeech data/LibriSpeech --model facebook/wav2vec2-base-100h --arpa data/lm/3-gram.pruned.1e-7.arpa --n 200 --device cpu
+
+export DSP_MILESTONE=d3
+python -m speech.streaming_sim --librispeech data/LibriSpeech --n 20 --device cpu
+python -m asr_demo.server
+```
+
+The latest shared local measurement log contained **379 JSONL records**: 48 `gmm_isolated`, 30 `ngram_lm`, 88 `gmm_connected`, 56 `gmm_beam`, 8 `asr`, 43 `ctc_decoding`, 7 `asr_streaming`, 16 `demo`, and 83 `demo_replay`.  
+
+Version control uses the `dev` branch for development, with `main` protected by the team's workflow. The team reports that annotated tags **`d1`, `d2`, `d3` are present**, and that tests and figures have been checked. 
+
+### Live demo: 
+
+```bash
+python -m asr_demo.server
+```

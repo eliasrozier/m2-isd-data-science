@@ -6,3 +6,13 @@
 set -euo pipefail
 python -m pytest -q tests/public
 # add your own commands below, e.g. 20 digit strings through your decoder, or 5 LibriSpeech utterances
+python -m speech.run_classical_baseline \
+    --fsdd data/fsdd/recordings \
+    --part isolated \
+    --states 2 \
+    --mixes 1 \
+    --conditions clean \
+    --out results/smoke \
+    --jsonl results/smoke.jsonl
+
+python -m speech.streaming_sim --selftest
